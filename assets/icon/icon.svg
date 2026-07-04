@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Colours are the app's own dark ColorScheme, derived from the
+       Color(0xFFE5322D) seed in lib/main.dart: the background is
+       scheme.surface and the motif is scheme.primary. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#231918"/>
+      <stop offset="1" stop-color="#1A1110"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="224" ry="224" fill="url(#bg)"/>
+  <!-- Scanner viewfinder corners -->
+  <g fill="none" stroke="#FFB4AB" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+    <polyline points="260,380 260,260 380,260"/>
+    <polyline points="644,260 764,260 764,380"/>
+    <polyline points="260,644 260,764 380,764"/>
+    <polyline points="644,764 764,764 764,644"/>
+  </g>
+  <!-- Play triangle -->
+  <path d="M448,388 L448,636 L668,512 Z" fill="#FFB4AB" stroke="#FFB4AB" stroke-width="26" stroke-linejoin="round"/>
+</svg>

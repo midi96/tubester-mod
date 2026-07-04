@@ -1,0 +1,34 @@
+# Miscellaneous
+*.class
+*.log
+*.swp
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Flutter / Dart / Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+
+# NOTE: pubspec.lock and .metadata ARE committed (this is an app, not a package).
+
+# Symbolication / obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android build outputs only. The android/ folder itself IS tracked — it holds
+# the manifest (camera/internet permissions), build.gradle.kts (minSdk, appId,
+# signing) and launcher icons. Local-only files (local.properties, key.properties,
+# the gradle wrapper, .gradle cache) are ignored by the nested android/.gitignore.
+/android/app/debug
+/android/app/profile
+/android/app/release

@@ -1,0 +1,59 @@
+name: tubester
+description: "Tubester scans Hitster QR cards and opens their songs on YouTube in an external player (NewPipe, YouTube, …)."
+publish_to: 'none' # This is an app, not a pub.dev package.
+version: 1.0.0+1
+
+# Project metadata (informational; not published to pub.dev).
+repository: https://codeberg.org/pako/tubester
+homepage: https://codeberg.org/pako/tubester
+issue_tracker: https://codeberg.org/pako/tubester/issues
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # QR / barcode scanning via the device camera. Wraps the FOSS zxing-cpp
+  # library (no proprietary ML Kit), which keeps the app eligible for the
+  # main F-Droid repository.
+  flutter_zxing: ^2.3.0
+
+  # Request the runtime camera permission before opening the scanner.
+  permission_handler: ^12.0.3
+
+  # Resolve a song to a YouTube video (search fallback for cards without a URL).
+  youtube_explode_dart: ^2.3.4
+
+  # Download the Hitster card->song mapping CSVs.
+  http: ^1.2.2
+
+  # Parse the mapping CSVs.
+  csv: ^6.0.0
+
+  # Locate a directory to cache downloaded CSVs.
+  path_provider: ^2.1.4
+
+  # Playback: open the YouTube link in an external app (NewPipe/YouTube).
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_launcher_icons: ^0.14.4
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+# Launcher icon generation (run: dart run flutter_launcher_icons).
+# Source art lives in assets/icon/ (SVG + rendered PNG).
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#1A1110"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 23
