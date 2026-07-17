@@ -40,8 +40,9 @@ signs it with an F-Droid key.** That has three consequences:
    key in your account settings — Forgejo tracks auth and signing keys
    separately.
 6. Update the recipe in your `fdroiddata` fork for the new release (`versionName`,
-   `versionCode`, `commit`), then run `fdroid lint` and `fdroid rewritemeta` on it
-   before opening the merge request.
+   `versionCode`, and `commit` — the **full 40-char commit hash**, never the tag
+   name; get it with `git rev-list -n1 vX.Y.Z`), then run `fdroid lint` and
+   `fdroid rewritemeta` on it before opening the merge request.
 7. (Optional) Build and attach an APK to a Codeberg release for people who don't
    use F-Droid — this needs your own signing key (see below).
 
@@ -99,13 +100,13 @@ Repo: https://codeberg.org/pako/tubester.git
 Builds:
   - versionName: 1.0.0
     versionCode: 1
-    commit: v1.0.0
+    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@stable
     prebuild:
       - $$flutter$$/bin/flutter config --no-analytics --no-cli-animations
-      - $$flutter$$/bin/flutter pub get
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
     build: $$flutter$$/bin/flutter build apk --release
 
 AutoUpdateMode: Version
@@ -127,9 +128,17 @@ Notes on the non-obvious fields:
   version information"*. This points it at `pubspec.yaml` instead. The format is
   `<file>|<versionCode regex>|<file, "." = reuse>|<versionName regex>`, and in
   `Tags` mode the fields are repo-relative paths, **not** URLs.
+- **`commit:` is a full 40-char commit hash, not the tag.** F-Droid reviewers
+  reject a tag or branch name here because it's mutable — pin the exact commit
+  the tag points to (`git rev-list -n1 v1.0.0`). Note that on a *signed/annotated*
+  tag, plain `git rev-parse v1.0.0` returns the tag **object**, not the commit;
+  use `git rev-list -n1` (or `git rev-parse v1.0.0^{commit}`).
+- **`pub get --enforce-lockfile`** — builds against the committed `pubspec.lock`
+  and fails if resolution would change it, per the F-Droid Flutter template.
 - **`AutoUpdateMode: Version`** — no `v%v` pattern despite the `v`-prefixed
-  tags. In `Tags` mode F-Droid reuses the real tag name for `commit:`, and the
-  old `Version v%v` form is now rejected by the metadata schema.
+  tags. The old `Version v%v` form is now rejected by the metadata schema.
+  `fdroid checkupdates` still auto-adds later releases from new tags; on any
+  entry you write or edit by hand, keep pinning the full commit hash.
 
 ### Keeping the F-Droid scanner happy
 
@@ -189,9 +198,87 @@ passwords** somewhere safe and private.
 
 ### Reproducible builds (advanced, optional)
 
-If you want the *same* signature on both your own APK and the F-Droid build, set
-up [reproducible builds](https://f-droid.org/docs/Reproducible_Builds/) so
-F-Droid verifies and ships your signed APK. This is optional and can come later.
+**Goal:** make F-Droid publish *your* signed APK instead of re-signing with its
+own key, so Tubester carries one signature on F-Droid, Codeberg releases, and
+IzzyOnDroid alike — users can then move between channels without reinstalling.
+It requires your own keystore (above) plus a build that is **byte-for-byte
+identical** from source. This is genuinely fiddly (expect several `diffoscope`
+rounds); skip it for the first release. Read the official
+[Reproducible Builds](https://f-droid.org/docs/Reproducible_Builds/) guide and
+copy a currently-reproducible Flutter recipe from `fdroiddata` (grep `metadata/`
+for `Binaries:` next to `flutter@`) — the sketch below is a starting point, not a
+turnkey recipe, and its `scandelete`/path details track F-Droid's Flutter
+template, which drifts.
+
+**Decide the signing key first.** F-Droid can only adopt *your* key from the very
+first published build. If 1.0.0 ships F-Droid-signed and you switch later, the
+signature changes and every user must uninstall/reinstall. So if this is a goal,
+sign your own release APKs with the keystore from day one.
+
+**1. Remove nondeterminism from the build.** Two independent builds must match:
+
+- **Pin the exact Flutter version** — replace `flutter@stable` (a moving branch)
+  with the tag you build with, e.g. `flutter@3.24.3`.
+- **Build at a fixed absolute path and relocate `PUB_CACHE`** — Dart bakes
+  absolute paths into `.dart_tool/package_config.json` and the kernel snapshot,
+  so both builds must use the same project path and pub-cache path.
+
+  ```yaml
+  Builds:
+    - versionName: 1.0.0
+      versionCode: 1
+      commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+      output: build/app/outputs/flutter-apk/app-release.apk
+      srclibs:
+        - flutter@3.24.3              # ← pin the EXACT version, never `stable`
+      prebuild:
+        - export repo=/home/vagrant/build/tubester   # any fixed path; reuse it in build:
+        - cd ..
+        - mv <CHECKOUT_DIR> $repo     # ← checkout dir name from the build log
+        - pushd $repo
+        - export PUB_CACHE=$(pwd)/.pub-cache
+        - $$flutter$$/bin/flutter config --no-analytics --no-cli-animations
+        - $$flutter$$/bin/flutter pub get --enforce-lockfile
+        - popd
+        - mv $repo <CHECKOUT_DIR>
+      scandelete:
+        - .pub-cache
+      build:
+        - export repo=/home/vagrant/build/tubester
+        - cd ..
+        - mv <CHECKOUT_DIR> $repo
+        - pushd $repo
+        - export PUB_CACHE=$(pwd)/.pub-cache
+        - $$flutter$$/bin/flutter build apk --release
+        - popd
+        - mv $repo <CHECKOUT_DIR>
+  ```
+
+  (Note: with the srclib method the Flutter SDK lives outside the scanned tree at
+  `$$flutter$$`, so no `.flutter` `scanignore`/`scandelete` is needed — only the
+  in-tree `.pub-cache` we relocated.)
+
+**2. Point F-Droid at your signed APK and declare your key** — top-level fields,
+alongside `AutoUpdateMode`:
+
+  ```yaml
+  Binaries: https://codeberg.org/pako/tubester/releases/download/v%v/app-release.apk
+  AllowedAPKSigningKeys:
+    - <sha-256 of your signing cert, lowercase hex, no colons>
+  ```
+
+  `%v` expands to the versionName, so tag `v1.0.0` must ship an `app-release.apk`
+  release asset. Get the fingerprint from the keystore
+  (`keytool -list -v -keystore upload-keystore.jks -alias upload`, take the
+  `SHA256:` line, drop the colons, lowercase) or from a built APK
+  (`apksigner verify --print-certs app-release.apk`).
+
+**3. Each release:** build → sign → upload the signed APK to the Codeberg
+release, then rebuild from source with `fdroid build` and compare against your
+signed APK with `diffoscope` until they are identical apart from the signature
+block. Every mismatch is another nondeterminism source to chase (timestamps,
+absolute paths, tool/NDK versions). Once it reproduces, F-Droid ships *your*
+signed binary and shows the "built reproducibly" badge.
 
 ## A note on naming & trademark
 
