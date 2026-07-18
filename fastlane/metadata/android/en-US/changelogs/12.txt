@@ -1,0 +1,7 @@
+Initial release.
+
+* Scan the QR code on a Hitster card to instantly find its song.
+* Play it in your external player of choice (NewPipe or the YouTube app).
+* Spoiler-safe flow: a flip-the-phone countdown, with the year, title and artist
+  hidden until you choose to reveal them.
+* Works with many sets and expansions; mapping data is cached for offline use.
