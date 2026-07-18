@@ -9,8 +9,12 @@ between distribution channels.
 F-Droid's **main repository builds every app from source on its own servers and
 signs it with an F-Droid key.** That has three consequences:
 
-1. **You do not create or manage a signing keystore for the main repo.** There
-   is nothing secret to protect for that channel.
+1. **By default you don't manage a signing keystore for the main repo** —
+   F-Droid signs with its own key. Tubester however uses the **reproducible
+   builds** path (required by the reviewer on the inclusion MR): we sign our
+   own APKs, F-Droid rebuilds from source, verifies the bytes match, and
+   publishes *our* signature. So this repo does have a keystore — see
+   "Signing keys" below, and guard it well.
 2. **The app and all its dependencies must be free software.** No proprietary
    libraries (Google Play Services, Firebase, **ML Kit**, …). This is why the QR
    scanner uses `flutter_zxing` (zxing-cpp) instead of `mobile_scanner`.
@@ -29,8 +33,21 @@ signs it with an F-Droid key.** That has three consequences:
    with the same content:
    `fastlane/metadata/android/en-US/changelogs/<N*10+1>.txt`, `<N*10+2>.txt`
    and `<N*10+3>.txt` (e.g. `21.txt`, `22.txt`, `23.txt` for `+2`).
-4. Build the release APKs (`flutter build apk --release --split-per-abi`) and
-   **scan a real card** with the one matching your phone
+4. Commit everything, then run the **release build at the canonical path** —
+   the F-Droid recipe builds at the same one, which is what makes the APKs
+   byte-identical (see "Reproducible builds" below). A clone ships only
+   committed state, so this also guarantees the APKs match the commit you are
+   about to tag:
+   ```bash
+   rm -rf /build/tubester
+   git clone --local ~/Repositories/private/hitster-tube /build/tubester
+   cp ~/Repositories/private/hitster-tube/android/key.properties /build/tubester/android/
+   cd /build/tubester
+   export PUB_CACHE=$PWD/.pub-cache
+   flutter pub get --enforce-lockfile
+   flutter build apk --release --split-per-abi
+   ```
+   Then **scan a real card** with the APK matching your phone
    (`app-arm64-v8a-release.apk` on any modern device) — `flutter test` does not
    cover the camera path, and the R8 settings below have broken scanning before.
 5. Commit, then tag the release and push the tag:
@@ -44,18 +61,22 @@ signs it with an F-Droid key.** That has three consequences:
    show the tag as **Verified**, that key must also be registered as a *signing*
    key in your account settings — Forgejo tracks auth and signing keys
    separately.
-6. Update the recipe in your `fdroiddata` fork for the new release: three build
+6. Create a **Codeberg release** on the tag and attach the three signed APKs
+   from `/build/tubester/build/app/outputs/flutter-apk/` (with
+   `key.properties` in place they are already signed with the release key —
+   verify with `apksigner verify --print-certs`). The recipe's `binary:` URLs
+   point at exactly these assets; F-Droid downloads them, rebuilds from
+   source, and publishes *your* APKs once the bytes match.
+7. Update the recipe in your `fdroiddata` fork for the new release: three build
    blocks (one per ABI) with the new `versionName`, versionCodes `N*10+1` /
    `N*10+2` / `N*10+3`, and `commit` — the **full 40-char commit hash**, never
    the tag name; get it with `git rev-list -n1 vX.Y.Z`. Then run `fdroid lint`
    and `fdroid rewritemeta` on it before opening the merge request.
-7. If you upgraded Flutter since the last release: confirm `.metadata` still
+8. If you upgraded Flutter since the last release: confirm `.metadata` still
    records the revision you actually build with (`flutter --version` prints it;
    the recipe checks out exactly the revision in `.metadata`), and check whether
    Flutter's default NDK changed (the recipe's `ndk:` must match
    `flutter.ndkVersion`).
-8. (Optional) Build and attach the per-ABI APKs to a Codeberg release for people
-   who don't use F-Droid — this needs your own signing key (see below).
 
 ## Store listing metadata (fastlane)
 
@@ -114,62 +135,112 @@ Builds:
   - versionName: 1.0.0
     versionCode: 11
     commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
+    sudo:
+      - mkdir -p /build
+      - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-armeabi-v7a-release.apk
     srclibs:
       - flutter@stable
     prebuild:
       - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     scandelete:
       - .pub-cache
     build:
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     ndk: 28.2.13676358
 
   - versionName: 1.0.0
     versionCode: 12
     commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
+    sudo:
+      - mkdir -p /build
+      - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-arm64-v8a-release.apk
     srclibs:
       - flutter@stable
     prebuild:
       - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     scandelete:
       - .pub-cache
     build:
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     ndk: 28.2.13676358
 
   - versionName: 1.0.0
     versionCode: 13
     commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
+    sudo:
+      - mkdir -p /build
+      - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
+    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-x86_64-release.apk
     srclibs:
       - flutter@stable
     prebuild:
       - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f $flutterVersion
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     scandelete:
       - .pub-cache
     build:
+      - export repo=/build/tubester
+      - cd ..
+      - mv org.codeberg.pako.tubester $repo
+      - pushd $repo
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-x64
+      - popd
+      - mv $repo org.codeberg.pako.tubester
     ndk: 28.2.13676358
+
+AllowedAPKSigningKeys: 4d882e5b232e07e69d44b9b130fdeda2bf9ba64a51ec48628cd1d0db19665d13
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
@@ -237,6 +308,13 @@ Notes on the non-obvious fields:
   which `android/app/build.gradle.kts` uses); the buildserver provisions the
   NDK named here, and `flutter_zxing`'s native build needs it. Bump it when the
   pinned Flutter's default changes.
+- **`binary:` + `AllowedAPKSigningKeys`** — the reproducible-builds fields,
+  added at reviewer request. `binary:` names the signed release asset for each
+  ABI (`%v` expands to the versionName), and `AllowedAPKSigningKeys` is the
+  SHA-256 of the signing certificate (lowercase hex, no colons). F-Droid
+  downloads the binary, rebuilds from source, verifies both match apart from
+  the signature, and publishes *your* signed APK. Keystore details under
+  "Signing keys" below.
 - **`pub get --enforce-lockfile`** — builds against the committed `pubspec.lock`
   and fails if resolution would change it, per the F-Droid Flutter template.
 - **`AutoUpdateMode: Version`** — no `v%v` pattern despite the `v`-prefixed
@@ -274,129 +352,75 @@ unzip -p build/app/outputs/flutter-apk/app-arm64-v8a-release.apk 'classes*.dex' 
 aapt2 dump badging build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep uses-permission
 ```
 
-## Signing keys (only for channels you build yourself)
+## Signing keys
 
-You **only** need a keystore if you distribute APKs you built — GitLab/GitHub
-releases, or a repo like **IzzyOnDroid** that ingests your prebuilt APKs. The
-main F-Droid repo does not use it.
+The release keystore signs every distributed APK: the reproducible-build assets
+F-Droid verifies (see below), Codeberg releases, and IzzyOnDroid if ever used.
+It **exists since 2026-07-18** and is Tubester's permanent signing identity —
+losing it means every user must uninstall to upgrade, and F-Droid can never
+switch keys for a published app:
 
-Create a keystore once and keep it forever (losing it means users must uninstall
-to upgrade, because the signature changes):
+- Keystore: `~/.keystores/tubester-upload.jks` (RSA 2048, valid 10000 days,
+  alias `upload`, `CN=Pascal Koenig`). **Not** in any repo.
+- Store and key password: in `android/key.properties` (git-ignored — never
+  commit it, the `.jks`, or the passwords; there is no other copy).
+- Certificate SHA-256 (the `AllowedAPKSigningKeys` value):
+  `4d882e5b232e07e69d44b9b130fdeda2bf9ba64a51ec48628cd1d0db19665d13`.
 
-```bash
-keytool -genkey -v -keystore upload-keystore.jks \
-  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
-```
+**Back up the keystore and `key.properties` now** — somewhere safe, private,
+and off this machine.
 
-Then create `android/key.properties` (already git-ignored — never commit it, the
-`.jks`, or its passwords):
+`android/app/build.gradle.kts` picks up `key.properties` automatically for
+release builds and falls back to the debug key when the file is absent
+(contributors and CI never need it):
 
 ```properties
-storeFile=/absolute/path/to/upload-keystore.jks
+storeFile=/absolute/path/to/tubester-upload.jks
 storePassword=…
 keyPassword=…
 keyAlias=upload
 ```
 
-`android/app/build.gradle.kts` picks this up automatically for release builds and
-falls back to the debug key when the file is absent. **Back up the keystore and
-passwords** somewhere safe and private.
+### Reproducible builds
 
-### Reproducible builds (advanced, optional)
+**Status: active since 1.0.0 — the reviewer on the inclusion MR required it.**
+F-Droid publishes *our* signed APKs instead of re-signing with its key, so
+Tubester carries one signature on F-Droid and Codeberg releases alike, and the
+listing gets the "built reproducibly" badge. All the machinery lives in the
+recipe above and in the release checklist; this section explains why the
+pieces exist and how to debug a verification failure.
 
-**Goal:** make F-Droid publish *your* signed APK instead of re-signing with its
-own key, so Tubester carries one signature on F-Droid, Codeberg releases, and
-IzzyOnDroid alike — users can then move between channels without reinstalling.
-It requires your own keystore (above) plus a build that is **byte-for-byte
-identical** from source. This is genuinely fiddly (expect several `diffoscope`
-rounds); skip it for the first release. Read the official
-[Reproducible Builds](https://f-droid.org/docs/Reproducible_Builds/) guide and
-copy a currently-reproducible Flutter recipe from `fdroiddata` (grep `metadata/`
-for `Binaries:` next to `flutter@`) — the sketch below is a starting point, not a
-turnkey recipe, and its `scandelete`/path details track F-Droid's Flutter
-template, which drifts.
+**How it works:** each build block names a `binary:` — the signed APK attached
+to the Codeberg release — and `AllowedAPKSigningKeys` pins the signing
+certificate. F-Droid downloads the binary, builds the same commit from source,
+and only publishes (with *your* signature) if both are byte-identical apart
+from the signing block.
 
-**Decide the signing key first.** F-Droid can only adopt *your* key from the very
-first published build. If 1.0.0 ships F-Droid-signed and you switch later, the
-signature changes and every user must uninstall/reinstall. So if this is a goal,
-sign your own release APKs with the keystore from day one.
+**Why everything insists on `/build/tubester`:** Dart bakes the build path
+into the AOT snapshot — `libapp.so` carries source URIs like
+`<path>/.dart_tool/flutter_build/dart_plugin_registrant.dart` — and the NDK
+linker's build-id in the FFI libraries (`libflutter_zxing.so`,
+`libdartjni.so`) is also path-sensitive. Builds of the same commit from two
+different directories differ in exactly those three files (verified
+2026-07-18), while two fresh clones built at the same path come out
+**byte-identical, signatures included**. So the local release build
+(checklist step 4) and the recipe's `sudo:` + `mv`-to-`$repo` dance must use
+the same absolute path and the same in-tree `PUB_CACHE`. `/build` is a
+one-time local setup: `sudo mkdir -p /build && sudo chown $USER /build`.
 
-**1. Remove nondeterminism from the build.** Two independent builds must match:
+**Everything else is already pinned:** the Flutter revision via `.metadata`
+(extract → guard → checkout), Dart packages via `pubspec.lock`
+(`--enforce-lockfile`), the NDK via `ndk:`. The remaining unpinned inputs are
+whatever the buildserver provides (JDK, SDK build-tools) — if F-Droid's
+verification still fails, download its APK from the build log, compare it with
+your release asset using `diffoscope`, and chase whatever differs; the
+official [Reproducible Builds](https://f-droid.org/docs/Reproducible_Builds/)
+guide lists the usual suspects.
 
-- **Pin the exact Flutter version** — the main recipe above already does this
-  by checking out the revision recorded in `.metadata`; keep that in sync with
-  the Flutter your signed APKs are built with.
-- **Build at a fixed absolute path** — Dart bakes absolute paths into
-  `.dart_tool/package_config.json` and the kernel snapshot, so both builds must
-  use the same project path and pub-cache path. The in-tree `PUB_CACHE` is
-  already in the main recipe; the reproducible extra is the `mv` dance that
-  relocates the checkout to a fixed `$repo` path (upstream's template uses the
-  path your own release CI builds at). One block shown — repeat per ABI:
-
-  ```yaml
-  Builds:
-    - versionName: 1.0.0
-      versionCode: 12
-      commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
-      output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-      srclibs:
-        - flutter@stable
-      prebuild:
-        - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
-        - '[[ $flutterVersion ]]'
-        - git -C $$flutter$$ checkout -f $flutterVersion
-        - export repo=/home/vagrant/build/tubester   # any fixed path; reuse it in build:
-        - cd ..
-        - mv <CHECKOUT_DIR> $repo     # ← checkout dir name from the build log
-        - pushd $repo
-        - export PUB_CACHE=$(pwd)/.pub-cache
-        - $$flutter$$/bin/flutter config --no-analytics
-        - $$flutter$$/bin/flutter pub get --enforce-lockfile
-        - popd
-        - mv $repo <CHECKOUT_DIR>
-      scandelete:
-        - .pub-cache
-      build:
-        - export repo=/home/vagrant/build/tubester
-        - cd ..
-        - mv <CHECKOUT_DIR> $repo
-        - pushd $repo
-        - export PUB_CACHE=$(pwd)/.pub-cache
-        - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
-        - popd
-        - mv $repo <CHECKOUT_DIR>
-      ndk: 28.2.13676358
-  ```
-
-  (Note: with the srclib method the Flutter SDK lives outside the scanned tree at
-  `$$flutter$$`, so no `.flutter` `scanignore`/`scandelete` is needed — only the
-  in-tree `.pub-cache` we relocated.)
-
-**2. Point F-Droid at your signed APKs and declare your key** — with split APKs
-this is a per-build `binary:` field (each block names its own release asset)
-plus the top-level `AllowedAPKSigningKeys`:
-
-  ```yaml
-    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-arm64-v8a-release.apk
-  ```
-
-  ```yaml
-  AllowedAPKSigningKeys:
-    - <sha-256 of your signing cert, lowercase hex, no colons>
-  ```
-
-  `%v` expands to the versionName, so tag `v1.0.0` must ship all three
-  `app-<abi>-release.apk` release assets. Get the fingerprint from the keystore
-  (`keytool -list -v -keystore upload-keystore.jks -alias upload`, take the
-  `SHA256:` line, drop the colons, lowercase) or from a built APK
-  (`apksigner verify --print-certs app-arm64-v8a-release.apk`).
-
-**3. Each release:** build → sign → upload the signed per-ABI APKs to the
-Codeberg release, then rebuild from source with `fdroid build` and compare
-against your signed APKs with `diffoscope` until they are identical apart from
-the signature block. Every mismatch is another nondeterminism source to chase (timestamps,
-absolute paths, tool/NDK versions). Once it reproduces, F-Droid ships *your*
-signed binary and shows the "built reproducibly" badge.
+**Key history:** the signing key (see "Signing keys") was created 2026-07-18,
+before the first published build — the only moment that choice was free.
+F-Droid adopts the key from the first published version and can never switch
+it afterwards.
 
 ## A note on naming & trademark
 
