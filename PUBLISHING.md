@@ -22,11 +22,16 @@ signs it with an F-Droid key.** That has three consequences:
 
 1. Update `CHANGELOG.md`: move "Unreleased" entries under a new version heading.
 2. Bump the version in `pubspec.yaml` — `version: X.Y.Z+N`, where `N` is the
-   integer **versionCode** (F-Droid keys updates off this; it must increase
-   every release).
-3. Add a matching F-Droid changelog file:
-   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
-4. Build a release APK and **scan a real card with it** — `flutter test` does not
+   integer **versionCode** (it must increase every release). F-Droid publishes
+   three per-ABI APKs whose codes Flutter derives as `1000+N` / `2000+N` /
+   `4000+N` (see the recipe notes below).
+3. Add matching F-Droid changelog files, one per published versionCode, all
+   with the same content:
+   `fastlane/metadata/android/en-US/changelogs/<1000+N>.txt`, `<2000+N>.txt`
+   and `<4000+N>.txt` (e.g. `1002.txt`, `2002.txt`, `4002.txt` for `+2`).
+4. Build the release APKs (`flutter build apk --release --split-per-abi`) and
+   **scan a real card** with the one matching your phone
+   (`app-arm64-v8a-release.apk` on any modern device) — `flutter test` does not
    cover the camera path, and the R8 settings below have broken scanning before.
 5. Commit, then tag the release and push the tag:
    ```bash
@@ -39,19 +44,28 @@ signs it with an F-Droid key.** That has three consequences:
    show the tag as **Verified**, that key must also be registered as a *signing*
    key in your account settings — Forgejo tracks auth and signing keys
    separately.
-6. Update the recipe in your `fdroiddata` fork for the new release (`versionName`,
-   `versionCode`, and `commit` — the **full 40-char commit hash**, never the tag
-   name; get it with `git rev-list -n1 vX.Y.Z`), then run `fdroid lint` and
-   `fdroid rewritemeta` on it before opening the merge request.
-7. (Optional) Build and attach an APK to a Codeberg release for people who don't
-   use F-Droid — this needs your own signing key (see below).
+6. Update the recipe in your `fdroiddata` fork for the new release: three build
+   blocks (one per ABI) with the new `versionName`, versionCodes `1000+N` /
+   `2000+N` / `4000+N`, and `commit` — the **full 40-char commit hash**, never
+   the tag name; get it with `git rev-list -n1 vX.Y.Z`. Then run `fdroid lint`
+   and `fdroid rewritemeta` on it before opening the merge request.
+7. If you upgraded Flutter since the last release: confirm `.metadata` still
+   records the revision you actually build with (`flutter --version` prints it;
+   the recipe checks out exactly the revision in `.metadata`), and check whether
+   Flutter's default NDK changed (the recipe's `ndk:` must match
+   `flutter.ndkVersion`).
+8. (Optional) Build and attach the per-ABI APKs to a Codeberg release for people
+   who don't use F-Droid — this needs your own signing key (see below).
 
 ## Store listing metadata (fastlane)
 
 F-Droid reads the store listing from `fastlane/metadata/android/en-US/`:
 
 - `title.txt`, `short_description.txt`, `full_description.txt` — present.
-- `changelogs/<versionCode>.txt` — one per release.
+- `changelogs/<versionCode>.txt` — three per release, keyed to the published
+  per-ABI codes (`1000+N`, `2000+N`, `4000+N`). The v1.0.0 tag predates this
+  scheme and only has `1.txt`, so no changelog shows for 1.0.0 — start with the
+  next release.
 - `images/icon.png` — 512×512 PNG. Present.
 - `images/phoneScreenshots/*.png` — present. Keep Hitster's logo and box art out
   of these (see the naming & trademark note below).
@@ -99,22 +113,85 @@ Repo: https://codeberg.org/pako/tubester.git
 
 Builds:
   - versionName: 1.0.0
-    versionCode: 1
+    versionCode: 1001
     commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
-    output: build/app/outputs/flutter-apk/app-release.apk
+    output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     srclibs:
       - flutter@stable
     prebuild:
-      - $$flutter$$/bin/flutter config --no-analytics --no-cli-animations
+      - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
-    build: $$flutter$$/bin/flutter build apk --release
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm
+    ndk: 28.2.13676358
+
+  - versionName: 1.0.0
+    versionCode: 2001
+    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    srclibs:
+      - flutter@stable
+    prebuild:
+      - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
+    ndk: 28.2.13676358
+
+  - versionName: 1.0.0
+    versionCode: 4001
+    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+    output: build/app/outputs/flutter-apk/app-x86_64-release.apk
+    srclibs:
+      - flutter@stable
+    prebuild:
+      - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f $flutterVersion
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-x64
+    ndk: 28.2.13676358
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-UpdateCheckData: pubspec.yaml|version:\s+\d+\.\d+\.\d+\+(\d+)|.|version:\s+(\d+\.\d+\.\d+)\+
+VercodeOperation:
+  - 1000 + %c
+  - 2000 + %c
+  - 4000 + %c
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
 CurrentVersion: 1.0.0
-CurrentVersionCode: 1
+CurrentVersionCode: 4001
 ```
+
+This follows F-Droid's official
+[`templates/build-flutter.yml`](https://gitlab.com/fdroid/fdroiddata/-/blob/master/templates/build-flutter.yml)
+using the **srclib method** (the template's alternative is a `.flutter` git
+submodule in the app repo), with one build block per ABI, the way recently
+merged Flutter recipes (`com.yash.xpenc`, `io.github.evokelektrique.tunnelforge`)
+apply it. The only template parts left out are `rm:` (Tubester has no
+`ios`/`linux`/`macos`/`web`/`windows` directories to delete) and the
+`sudo:`/`mv`-to-fixed-path steps (only needed for reproducible builds, see
+below).
 
 Notes on the non-obvious fields:
 
@@ -133,6 +210,30 @@ Notes on the non-obvious fields:
   the tag points to (`git rev-list -n1 v1.0.0`). Note that on a *signed/annotated*
   tag, plain `git rev-parse v1.0.0` returns the tag **object**, not the commit;
   use `git rev-list -n1` (or `git rev-parse v1.0.0^{commit}`).
+- **`flutter@stable` + the `.metadata` checkout** — the template's srclib
+  method: the srclib clone tracks the moving `stable` branch, and `prebuild:`
+  pins it to the exact framework revision recorded in `.metadata` (the Flutter
+  tool maintains that file), following the template's extract → guard →
+  checkout idiom; the `'[[ $flutterVersion ]]'` line fails the build if
+  extraction ever comes up empty. Keep `.metadata` in sync with the Flutter you
+  actually build with (checklist step 7).
+- **`PUB_CACHE=$(pwd)/.pub-cache` + `scandelete`** — the template relocates the
+  pub cache into the source tree so `fdroid scanner` checks the Dart
+  dependencies too; `scandelete` then lets the scanner delete anything it flags
+  in there instead of failing the build. Each phase runs in its own shell,
+  which is why the `export` is repeated under `build:`.
+- **`--split-per-abi` + `VercodeOperation`** — one build block and one APK per
+  ABI, per the template. Flutter numbers split APKs itself as
+  `abi_code * 1000 + N`, with `armeabi-v7a=1`, `arm64-v8a=2`, `x86_64=4` (3 was
+  x86, since removed) — hence versionCodes 1001/2001/4001 for `+1`, and the
+  `VercodeOperation` list tells `fdroid checkupdates` how to derive the three
+  codes from the `N` it reads out of `pubspec.yaml`. **This numbering is
+  permanent once published** — reverting to a single universal APK would ship a
+  versionCode below what users already have installed.
+- **`ndk: 28.2.13676358`** — Flutter 3.44's default (`flutter.ndkVersion`,
+  which `android/app/build.gradle.kts` uses); the buildserver provisions the
+  NDK named here, and `flutter_zxing`'s native build needs it. Bump it when the
+  pinned Flutter's default changes.
 - **`pub get --enforce-lockfile`** — builds against the committed `pubspec.lock`
   and fails if resolution would change it, per the F-Droid Flutter template.
 - **`AutoUpdateMode: Version`** — no `v%v` pattern despite the `v`-prefixed
@@ -160,12 +261,12 @@ the camera path.
 To check a release APK locally before tagging:
 
 ```bash
-flutter build apk --release
+flutter build apk --release --split-per-abi
 # Play Core must report 0 hits:
-unzip -p build/app/outputs/flutter-apk/app-release.apk 'classes*.dex' \
+unzip -p build/app/outputs/flutter-apk/app-arm64-v8a-release.apk 'classes*.dex' \
   | strings | grep -c "com/google/android/play/core"
 # Permissions should be only INTERNET and CAMERA:
-aapt2 dump badging build/app/outputs/flutter-apk/app-release.apk | grep uses-permission
+aapt2 dump badging build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep uses-permission
 ```
 
 ## Signing keys (only for channels you build yourself)
@@ -217,27 +318,34 @@ sign your own release APKs with the keystore from day one.
 
 **1. Remove nondeterminism from the build.** Two independent builds must match:
 
-- **Pin the exact Flutter version** — replace `flutter@stable` (a moving branch)
-  with the tag you build with, e.g. `flutter@3.24.3`.
-- **Build at a fixed absolute path and relocate `PUB_CACHE`** — Dart bakes
-  absolute paths into `.dart_tool/package_config.json` and the kernel snapshot,
-  so both builds must use the same project path and pub-cache path.
+- **Pin the exact Flutter version** — the main recipe above already does this
+  by checking out the revision recorded in `.metadata`; keep that in sync with
+  the Flutter your signed APKs are built with.
+- **Build at a fixed absolute path** — Dart bakes absolute paths into
+  `.dart_tool/package_config.json` and the kernel snapshot, so both builds must
+  use the same project path and pub-cache path. The in-tree `PUB_CACHE` is
+  already in the main recipe; the reproducible extra is the `mv` dance that
+  relocates the checkout to a fixed `$repo` path (upstream's template uses the
+  path your own release CI builds at). One block shown — repeat per ABI:
 
   ```yaml
   Builds:
     - versionName: 1.0.0
-      versionCode: 1
+      versionCode: 2001
       commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
-      output: build/app/outputs/flutter-apk/app-release.apk
+      output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
       srclibs:
-        - flutter@3.24.3              # ← pin the EXACT version, never `stable`
+        - flutter@stable
       prebuild:
+        - flutterVersion=$(sed -n -E 's/^\s*revision:\s*"(.+)"/\1/p' .metadata)
+        - '[[ $flutterVersion ]]'
+        - git -C $$flutter$$ checkout -f $flutterVersion
         - export repo=/home/vagrant/build/tubester   # any fixed path; reuse it in build:
         - cd ..
         - mv <CHECKOUT_DIR> $repo     # ← checkout dir name from the build log
         - pushd $repo
         - export PUB_CACHE=$(pwd)/.pub-cache
-        - $$flutter$$/bin/flutter config --no-analytics --no-cli-animations
+        - $$flutter$$/bin/flutter config --no-analytics
         - $$flutter$$/bin/flutter pub get --enforce-lockfile
         - popd
         - mv $repo <CHECKOUT_DIR>
@@ -249,34 +357,39 @@ sign your own release APKs with the keystore from day one.
         - mv <CHECKOUT_DIR> $repo
         - pushd $repo
         - export PUB_CACHE=$(pwd)/.pub-cache
-        - $$flutter$$/bin/flutter build apk --release
+        - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform=android-arm64
         - popd
         - mv $repo <CHECKOUT_DIR>
+      ndk: 28.2.13676358
   ```
 
   (Note: with the srclib method the Flutter SDK lives outside the scanned tree at
   `$$flutter$$`, so no `.flutter` `scanignore`/`scandelete` is needed — only the
   in-tree `.pub-cache` we relocated.)
 
-**2. Point F-Droid at your signed APK and declare your key** — top-level fields,
-alongside `AutoUpdateMode`:
+**2. Point F-Droid at your signed APKs and declare your key** — with split APKs
+this is a per-build `binary:` field (each block names its own release asset)
+plus the top-level `AllowedAPKSigningKeys`:
 
   ```yaml
-  Binaries: https://codeberg.org/pako/tubester/releases/download/v%v/app-release.apk
+    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-arm64-v8a-release.apk
+  ```
+
+  ```yaml
   AllowedAPKSigningKeys:
     - <sha-256 of your signing cert, lowercase hex, no colons>
   ```
 
-  `%v` expands to the versionName, so tag `v1.0.0` must ship an `app-release.apk`
-  release asset. Get the fingerprint from the keystore
+  `%v` expands to the versionName, so tag `v1.0.0` must ship all three
+  `app-<abi>-release.apk` release assets. Get the fingerprint from the keystore
   (`keytool -list -v -keystore upload-keystore.jks -alias upload`, take the
   `SHA256:` line, drop the colons, lowercase) or from a built APK
-  (`apksigner verify --print-certs app-release.apk`).
+  (`apksigner verify --print-certs app-arm64-v8a-release.apk`).
 
-**3. Each release:** build → sign → upload the signed APK to the Codeberg
-release, then rebuild from source with `fdroid build` and compare against your
-signed APK with `diffoscope` until they are identical apart from the signature
-block. Every mismatch is another nondeterminism source to chase (timestamps,
+**3. Each release:** build → sign → upload the signed per-ABI APKs to the
+Codeberg release, then rebuild from source with `fdroid build` and compare
+against your signed APKs with `diffoscope` until they are identical apart from
+the signature block. Every mismatch is another nondeterminism source to chase (timestamps,
 absolute paths, tool/NDK versions). Once it reproduces, F-Droid ships *your*
 signed binary and shows the "built reproducibly" badge.
 
