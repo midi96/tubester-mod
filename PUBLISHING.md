@@ -23,12 +23,12 @@ signs it with an F-Droid key.** That has three consequences:
 1. Update `CHANGELOG.md`: move "Unreleased" entries under a new version heading.
 2. Bump the version in `pubspec.yaml` — `version: X.Y.Z+N`, where `N` is the
    integer **versionCode** (it must increase every release). F-Droid publishes
-   three per-ABI APKs whose codes Flutter derives as `1000+N` / `2000+N` /
-   `4000+N` (see the recipe notes below).
+   three per-ABI APKs whose codes derive as `N*10+1` / `N*10+2` / `N*10+3`
+   (armeabi-v7a / arm64-v8a / x86_64 — see the recipe notes below).
 3. Add matching F-Droid changelog files, one per published versionCode, all
    with the same content:
-   `fastlane/metadata/android/en-US/changelogs/<1000+N>.txt`, `<2000+N>.txt`
-   and `<4000+N>.txt` (e.g. `1002.txt`, `2002.txt`, `4002.txt` for `+2`).
+   `fastlane/metadata/android/en-US/changelogs/<N*10+1>.txt`, `<N*10+2>.txt`
+   and `<N*10+3>.txt` (e.g. `21.txt`, `22.txt`, `23.txt` for `+2`).
 4. Build the release APKs (`flutter build apk --release --split-per-abi`) and
    **scan a real card** with the one matching your phone
    (`app-arm64-v8a-release.apk` on any modern device) — `flutter test` does not
@@ -45,8 +45,8 @@ signs it with an F-Droid key.** That has three consequences:
    key in your account settings — Forgejo tracks auth and signing keys
    separately.
 6. Update the recipe in your `fdroiddata` fork for the new release: three build
-   blocks (one per ABI) with the new `versionName`, versionCodes `1000+N` /
-   `2000+N` / `4000+N`, and `commit` — the **full 40-char commit hash**, never
+   blocks (one per ABI) with the new `versionName`, versionCodes `N*10+1` /
+   `N*10+2` / `N*10+3`, and `commit` — the **full 40-char commit hash**, never
    the tag name; get it with `git rev-list -n1 vX.Y.Z`. Then run `fdroid lint`
    and `fdroid rewritemeta` on it before opening the merge request.
 7. If you upgraded Flutter since the last release: confirm `.metadata` still
@@ -63,9 +63,8 @@ F-Droid reads the store listing from `fastlane/metadata/android/en-US/`:
 
 - `title.txt`, `short_description.txt`, `full_description.txt` — present.
 - `changelogs/<versionCode>.txt` — three per release, keyed to the published
-  per-ABI codes (`1000+N`, `2000+N`, `4000+N`). The v1.0.0 tag predates this
-  scheme and only has `1.txt`, so no changelog shows for 1.0.0 — start with the
-  next release.
+  per-ABI codes (`N*10+1`, `N*10+2`, `N*10+3`); for 1.0.0 (`+1`) these are
+  `11.txt`, `12.txt`, `13.txt`.
 - `images/icon.png` — 512×512 PNG. Present.
 - `images/phoneScreenshots/*.png` — present. Keep Hitster's logo and box art out
   of these (see the naming & trademark note below).
@@ -113,8 +112,8 @@ Repo: https://codeberg.org/pako/tubester.git
 
 Builds:
   - versionName: 1.0.0
-    versionCode: 1001
-    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+    versionCode: 11
+    commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     srclibs:
       - flutter@stable
@@ -133,8 +132,8 @@ Builds:
     ndk: 28.2.13676358
 
   - versionName: 1.0.0
-    versionCode: 2001
-    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+    versionCode: 12
+    commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     srclibs:
       - flutter@stable
@@ -153,8 +152,8 @@ Builds:
     ndk: 28.2.13676358
 
   - versionName: 1.0.0
-    versionCode: 4001
-    commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+    versionCode: 13
+    commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     srclibs:
       - flutter@stable
@@ -175,12 +174,12 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 VercodeOperation:
-  - 1000 + %c
-  - 2000 + %c
-  - 4000 + %c
+  - '%c * 10 + 1'
+  - '%c * 10 + 2'
+  - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
 CurrentVersion: 1.0.0
-CurrentVersionCode: 4001
+CurrentVersionCode: 13
 ```
 
 This follows F-Droid's official
@@ -223,13 +222,17 @@ Notes on the non-obvious fields:
   in there instead of failing the build. Each phase runs in its own shell,
   which is why the `export` is repeated under `build:`.
 - **`--split-per-abi` + `VercodeOperation`** — one build block and one APK per
-  ABI, per the template. Flutter numbers split APKs itself as
-  `abi_code * 1000 + N`, with `armeabi-v7a=1`, `arm64-v8a=2`, `x86_64=4` (3 was
-  x86, since removed) — hence versionCodes 1001/2001/4001 for `+1`, and the
-  `VercodeOperation` list tells `fdroid checkupdates` how to derive the three
-  codes from the `N` it reads out of `pubspec.yaml`. **This numbering is
-  permanent once published** — reverting to a single universal APK would ship a
-  versionCode below what users already have installed.
+  ABI, with the `%c * 10 + n` version-code scheme from the template
+  (F-Droid maintainers require it for Flutter apps). Flutter's *default*
+  numbering for split APKs is `abi*1000 + N`, so a block in
+  `android/app/build.gradle.kts` (provided verbatim by the F-Droid reviewer)
+  overrides it to `N*10 + abi` with `armeabi-v7a=1`, `arm64-v8a=2`,
+  `x86_64=3` — hence versionCodes 11/12/13 for `+1`. The `VercodeOperation`
+  list tells `fdroid checkupdates` how to derive the three codes from the `N`
+  it reads out of `pubspec.yaml`, and **must stay in lockstep with the gradle
+  override**. This numbering is permanent once published — reverting to a
+  single universal APK would ship a versionCode below what users already have
+  installed.
 - **`ndk: 28.2.13676358`** — Flutter 3.44's default (`flutter.ndkVersion`,
   which `android/app/build.gradle.kts` uses); the buildserver provisions the
   NDK named here, and `flutter_zxing`'s native build needs it. Bump it when the
@@ -265,7 +268,9 @@ flutter build apk --release --split-per-abi
 # Play Core must report 0 hits:
 unzip -p build/app/outputs/flutter-apk/app-arm64-v8a-release.apk 'classes*.dex' \
   | strings | grep -c "com/google/android/play/core"
-# Permissions should be only INTERNET and CAMERA:
+# Expected permissions: INTERNET, CAMERA, ACCESS_NETWORK_STATE (pulled in by a
+# plugin), plus the harmless AndroidX self-permission
+# <appId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. Anything else is a regression:
 aapt2 dump badging build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep uses-permission
 ```
 
@@ -331,8 +336,8 @@ sign your own release APKs with the keystore from day one.
   ```yaml
   Builds:
     - versionName: 1.0.0
-      versionCode: 2001
-      commit: a7d431ab2ccfade2798221e9a81d3c9e0164941f
+      versionCode: 12
+      commit: e382c4d2a9a2e93b6256abc6554d8cbee47882bc
       output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
       srclibs:
         - flutter@stable
