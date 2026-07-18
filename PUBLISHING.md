@@ -139,7 +139,8 @@ Builds:
       - mkdir -p /build
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-armeabi-v7a-release.apk
+    binary: 
+      https://codeberg.org/pako/tubester/releases/download/v%v/app-armeabi-v7a-release.apk
     srclibs:
       - flutter@stable
     prebuild:
@@ -175,7 +176,8 @@ Builds:
       - mkdir -p /build
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-arm64-v8a-release.apk
+    binary: 
+      https://codeberg.org/pako/tubester/releases/download/v%v/app-arm64-v8a-release.apk
     srclibs:
       - flutter@stable
     prebuild:
@@ -211,7 +213,8 @@ Builds:
       - mkdir -p /build
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-x86_64-release.apk
+    binary: 
+      https://codeberg.org/pako/tubester/releases/download/v%v/app-x86_64-release.apk
     srclibs:
       - flutter@stable
     prebuild:
