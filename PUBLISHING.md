@@ -45,8 +45,13 @@ signs it with an F-Droid key.** That has three consequences:
    cd /build/tubester
    export PUB_CACHE=$PWD/.pub-cache
    flutter pub get --enforce-lockfile
+   sed -i -e '1a add_link_options("LINKER:--build-id=none")' \
+     $PUB_CACHE/hosted/pub.dev/flutter_zxing-*/src/CMakeLists.txt \
+     $PUB_CACHE/hosted/pub.dev/jni-*/src/CMakeLists.txt
    flutter build apk --release --split-per-abi
    ```
+   (The `sed` must match the one in the F-Droid recipe's `prebuild:` — see
+   "Reproducible builds" for why.)
    Then **scan a real card** with the APK matching your phone
    (`app-arm64-v8a-release.apk` on any modern device) — `flutter test` does not
    cover the camera path, and the R8 settings below have broken scanning before.
@@ -154,6 +159,8 @@ Builds:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/flutter_zxing-*/src/CMakeLists.txt
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/jni-*/src/CMakeLists.txt
       - popd
       - mv $repo org.codeberg.pako.tubester
     scandelete:
@@ -191,6 +198,8 @@ Builds:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/flutter_zxing-*/src/CMakeLists.txt
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/jni-*/src/CMakeLists.txt
       - popd
       - mv $repo org.codeberg.pako.tubester
     scandelete:
@@ -213,8 +222,7 @@ Builds:
       - mkdir -p /build
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: 
-      https://codeberg.org/pako/tubester/releases/download/v%v/app-x86_64-release.apk
+    binary: https://codeberg.org/pako/tubester/releases/download/v%v/app-x86_64-release.apk
     srclibs:
       - flutter@stable
     prebuild:
@@ -228,6 +236,8 @@ Builds:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/flutter_zxing-*/src/CMakeLists.txt
+      - sed -i -e '1a add_link_options("LINKER:--build-id=none")' $PUB_CACHE/hosted/pub.dev/jni-*/src/CMakeLists.txt
       - popd
       - mv $repo org.codeberg.pako.tubester
     scandelete:
@@ -401,15 +411,24 @@ from the signing block.
 
 **Why everything insists on `/build/tubester`:** Dart bakes the build path
 into the AOT snapshot — `libapp.so` carries source URIs like
-`<path>/.dart_tool/flutter_build/dart_plugin_registrant.dart` — and the NDK
-linker's build-id in the FFI libraries (`libflutter_zxing.so`,
-`libdartjni.so`) is also path-sensitive. Builds of the same commit from two
-different directories differ in exactly those three files (verified
-2026-07-18), while two fresh clones built at the same path come out
-**byte-identical, signatures included**. So the local release build
-(checklist step 4) and the recipe's `sudo:` + `mv`-to-`$repo` dance must use
-the same absolute path and the same in-tree `PUB_CACHE`. `/build` is a
-one-time local setup: `sudo mkdir -p /build && sudo chown $USER /build`.
+`<path>/.dart_tool/flutter_build/dart_plugin_registrant.dart`. Builds of the
+same commit from two different directories differ (verified 2026-07-18),
+while two fresh clones built at the same path come out **byte-identical,
+signatures included**. So the local release build (checklist step 4) and the
+recipe's `sudo:` + `mv`-to-`$repo` dance must use the same absolute path and
+the same in-tree `PUB_CACHE`. `/build` is a one-time local setup:
+`sudo mkdir -p /build && sudo chown $USER /build`.
+
+**Why the `--build-id=none` seds:** the two NDK-built plugin libraries
+(`libflutter_zxing.so`, `libdartjni.so`) carry a GNU build-id — a hash the
+linker computes over the not-yet-stripped library, whose debug info embeds
+the local NDK install path. Identical build paths therefore aren't enough:
+the id still differs per machine, and F-Droid's first verification run of
+1.0.0 tripped over exactly those two files (nothing else). The `sed` in
+`prebuild:` — mirrored in the step-4 release build — injects
+`add_link_options("LINKER:--build-id=none")` into both packages'
+`src/CMakeLists.txt`, dropping the note entirely; other reproducible Flutter
+recipes in `fdroiddata` use the same trick.
 
 **Everything else is already pinned:** the Flutter revision via `.metadata`
 (extract → guard → checkout), Dart packages via `pubspec.lock`
