@@ -41,8 +41,16 @@ There are **no accounts, no ads, and no analytics** — see [Privacy](#privacy).
 
 ### F-Droid
 
-> **Status:** not yet published. See [PUBLISHING.md](PUBLISHING.md) for the
-> submission checklist. Once accepted, an F-Droid badge and link go here.
+> **Status:** submitted for review, not yet published. See
+> [merge request !43079](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/43079)
+> and [PUBLISHING.md](PUBLISHING.md) for the submission checklist. Once
+> accepted, an F-Droid badge and link go here.
+
+### Prebuilt APK
+
+Signed release APKs are attached to each tagged release on
+[Codeberg Releases](https://codeberg.org/pako/tubester/releases). Download the
+latest `.apk` and install it directly on your Android device.
 
 ### Build from source
 
