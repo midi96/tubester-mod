@@ -3,6 +3,7 @@
 > Scan the QR code on a **Hitster** card and play its song on **YouTube** — in an
 > external player like NewPipe — instead of Spotify.
 
+[![F-Droid](https://img.shields.io/f-droid/v/org.codeberg.pako.tubester.svg)](https://f-droid.org/packages/org.codeberg.pako.tubester/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform: Android](https://img.shields.io/badge/platform-Android-3DDC84.svg)](#)
 [![Built with Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B.svg)](https://flutter.dev)
@@ -39,18 +40,26 @@ There are **no accounts, no ads, and no analytics** — see [Privacy](#privacy).
 
 ## Install
 
-### F-Droid
+### F-Droid (recommended)
 
-> **Status:** submitted for review, not yet published. See
-> [merge request !43079](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/43079)
-> and [PUBLISHING.md](PUBLISHING.md) for the submission checklist. Once
-> accepted, an F-Droid badge and link go here.
+Tubester is published in the **main F-Droid repository** as
+`org.codeberg.pako.tubester`:
+
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/org.codeberg.pako.tubester/)
+
+Builds are [reproducible](https://f-droid.org/docs/Reproducible_Builds/):
+F-Droid rebuilds each release from source, checks the result is byte-identical
+to the APKs published here, and then ships **those** APKs — signed with the
+developer key, not F-Droid's. One APK is published per ABI (`armeabi-v7a`,
+`arm64-v8a`, `x86_64`); F-Droid picks the right one for your device.
 
 ### Prebuilt APK
 
-Signed release APKs are attached to each tagged release on
-[Codeberg Releases](https://codeberg.org/pako/tubester/releases). Download the
-latest `.apk` and install it directly on your Android device.
+The same signed APKs are attached to each tagged release on
+[Codeberg Releases](https://codeberg.org/pako/tubester/releases) — download the
+one matching your device's ABI (`arm64-v8a` on any modern phone) and install it
+directly. Because it is the identical binary with the identical signature, you
+can switch between this and the F-Droid install without uninstalling.
 
 ### Build from source
 
