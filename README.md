@@ -176,8 +176,9 @@ Missing or wrong song mappings are usually best fixed
   countdown.
 - **A card can't be found** — that set isn't in the mapping dataset yet; the
   error names the missing CSV.
-- **Build fails on `compileSdk`/`minSdk`** — the app targets `minSdk 23`
-  (Android 6.0); make sure your Android SDK has a recent platform installed.
+- **Build fails on `compileSdk`/`minSdk`** — the app builds against
+  `maxOf(flutter.minSdkVersion, 23)`, currently **`minSdk 24`** (Android 7.0);
+  make sure your Android SDK has a recent platform installed.
 - **Build fails with "NDK not configured"** — the open-source scanner compiles
   native code, so the build needs the Android NDK and CMake.
   `flutter_zxing` pins NDK `27.0.12077973`; install it via
