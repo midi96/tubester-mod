@@ -7,18 +7,16 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/hitster_card.dart';
 import '../models/song.dart';
+import 'app_settings.dart';
 
-/// Looks up the [Song] for a [HitsterCard] using the community mapping CSVs from
-/// the `songseeker-hitster-playlists` repository.
+/// Looks up the [Song] for a [HitsterCard] using the community mapping CSVs
+/// (see [AppSettings] for the configurable download sources).
 ///
 /// CSVs are downloaded on demand and cached on disk (re-downloaded after
 /// [_maxCacheAge]) so the app works quickly on repeat scans and survives brief
 /// offline moments if a set was fetched before.
 class CardRepository {
   CardRepository({http.Client? client}) : _client = client ?? http.Client();
-
-  static const String _baseUrl =
-      'https://raw.githubusercontent.com/andygruber/songseeker-hitster-playlists/main/';
 
   static const Duration _maxCacheAge = Duration(days: 7);
 
@@ -44,6 +42,9 @@ class CardRepository {
     return table;
   }
 
+  /// Returns the raw mapping CSV for [fileName]: the on-disk cache while it is
+  /// fresh, otherwise a download from the configured sources, tried in priority
+  /// order until one of them returns the file.
   Future<String> _csvText(String fileName) async {
     final dir = await getApplicationSupportDirectory();
     final file = File('${dir.path}/$fileName');
@@ -54,21 +55,25 @@ class CardRepository {
       return file.readAsString();
     }
 
-    try {
-      final resp = await _client.get(Uri.parse('$_baseUrl$fileName'));
-      if (resp.statusCode == 200) {
-        await file.writeAsString(resp.body);
-        return resp.body;
+    final sources = (await AppSettings.load()).baseUrls;
+    for (final base in sources) {
+      try {
+        final resp = await _client.get(Uri.parse('$base$fileName'));
+        if (resp.statusCode == 200) {
+          await file.writeAsString(resp.body);
+          return resp.body;
+        }
+      } catch (_) {
+        // This source failed (network or unexpected status) — try the next.
       }
-      throw HttpException(
-        'Could not download $fileName (HTTP ${resp.statusCode}). '
-        'This set may not exist in the mapping repository yet.',
-      );
-    } catch (_) {
-      // Fall back to a stale cached copy if we have one.
-      if (await file.exists()) return file.readAsString();
-      rethrow;
     }
+
+    // Fall back to a stale cached copy if we have one.
+    if (await file.exists()) return file.readAsString();
+    throw HttpException(
+      'Could not download $fileName from any configured mapping source. '
+      'This set may not exist in the mapping data yet.',
+    );
   }
 
   Map<int, Song> _parse(String csvText) {

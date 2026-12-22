@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:async';
 
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/hitster_card.dart';
 import '../models/song.dart';
+import '../services/app_settings.dart';
 import '../services/card_repository.dart';
 import '../services/youtube_service.dart';
 import 'scanner_screen.dart';
@@ -129,23 +130,34 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _launch() async {
     final url = _watchUrl;
     if (url == null) return;
+
+    // A non-empty preferred player package (e.g. NewPipe) pins the link to
+    // that app; an empty value means "no preference" and uses the system
+    // default (which may be the YouTube app, even if NewPipe is installed).
+    final preferred = (await AppSettings.load()).preferredPlayerPackage;
+    if (preferred.isNotEmpty) {
+      try {
+        await AndroidIntent(
+          action: 'action_view',
+          data: url,
+          package: preferred,
+        ).launch();
+        return;
+      } catch (_) {
+        // The preferred app is not installed (or could not handle the link) —
+        // fall through to the system default below.
+      }
+    }
+
     try {
-      final launched = await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!launched && mounted) {
+      await AndroidIntent(action: 'action_view', data: url).launch();
+    } catch (_) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
                 'No app found to open the link. Install NewPipe or YouTube.'),
           ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open the YouTube link.')),
         );
       }
     }

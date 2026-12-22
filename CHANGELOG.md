@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Settings screen (gear icon on the home screen):
+  - Configurable mapping CSV sources: add, reorder, or remove; the built-in 
+    `songseeker-hitster-playlists` community source cannot be removed.
+  - "Prefer NewPipe" option: force YouTube links to open in NewPipe (if 
+    installed) instead of being handed to the system default, which may be the 
+    YouTube app.
+
 ## [1.0.0] - 2026-07-16
 
 Initial public release.

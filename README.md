@@ -113,12 +113,28 @@ the background: NewPipe → Settings → search *"opening links"* → set the de
 action to **Background**. Then scanning plays audio in the background and the
 title never appears on-screen.
 
+Prefer NewPipe on the device but still land in YouTube? Set **Prefer NewPipe**
+in Tubester's settings to always hand links to NewPipe.
+
 ## Supported sets
 
 Any set covered by `songseeker-hitster-playlists`, including the base German,
 French, Dutch and Nordics sets plus many expansions. If you scan a card from a
 set that isn't in the data yet, the app tells you which CSV was missing — you can
 [contribute the mapping upstream](https://github.com/andygruber/songseeker-hitster-playlists).
+
+## Settings
+
+The gear icon in the top-right corner of the home screen opens a small
+settings screen:
+
+- **Card mapping sources** — the sources Tubester downloads the card→song
+  CSVs from, tried top to bottom until one returns the file for the scanned
+  card. Add your own (e.g. a fork of the mapping data) or reorder them; the
+  built-in community source cannot be removed.
+- **Prefer NewPipe** — turn this on to open YouTube links directly in
+  NewPipe whenever it is installed, instead of letting Android decide (which
+  usually means the YouTube app, since it verifies youtube.com links).
 
 ## Project layout
 
@@ -131,11 +147,13 @@ lib/
   services/
     qr_parser.dart               hitstergame.com URL -> HitsterCard
     card_repository.dart         Download/cache CSV, map card -> Song
+    app_settings.dart            Persisted settings (mapping sources, ...)
     youtube_service.dart         Search fallback -> YouTube watch URL
   ui/
     home_screen.dart             Landing screen with the Scan button
     scanner_screen.dart          Camera / QR scanner (flutter_zxing)
     player_screen.dart           Countdown + flip hint + external launch + reveal
+    settings_screen.dart         Mapping sources + preferred player
 tool/
   bootstrap.sh                   Regenerates the android/ folder + permissions
 fastlane/metadata/               F-Droid store listing (title, descriptions, …)
