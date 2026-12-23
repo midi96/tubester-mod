@@ -135,10 +135,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // that app; an empty value means "no preference" and uses the system
     // default (which may be the YouTube app, even if NewPipe is installed).
     final preferred = (await AppSettings.load()).preferredPlayerPackage;
+    // The plugin pre-checks the intent with resolveActivity(MATCH_DEFAULT_ONLY),
+    // which fails unless CATEGORY_DEFAULT is set explicitly so the plugin
+    // silently drops the package and falls back to the system default.
+    const category = 'android.intent.category.DEFAULT';
     if (preferred.isNotEmpty) {
       try {
         await AndroidIntent(
           action: 'action_view',
+          category: category,
           data: url,
           package: preferred,
         ).launch();
@@ -150,7 +155,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     try {
-      await AndroidIntent(action: 'action_view', data: url).launch();
+      await AndroidIntent(
+        action: 'action_view',
+        category: category,
+        data: url,
+      ).launch();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

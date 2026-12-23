@@ -60,5 +60,11 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!-- Make NewPipe visible on Android 11+ so resolveActivity() can find it
+             when we pin the link to it. Without this the package-visibility
+             filter hides NewPipe, resolveActivity returns null, and the intent
+             plugin silently drops the package pin and falls back to the system
+             default (YouTube). -->
+        <package android:name="org.schabi.newpipe"/>
     </queries>
 </manifest>
