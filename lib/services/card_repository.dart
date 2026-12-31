@@ -18,7 +18,7 @@ class CardRepository {
   CardRepository({http.Client? client}) : _client = client ?? http.Client();
 
   static const String _baseUrl =
-      'https://raw.githubusercontent.com/andygruber/songseeker-hitster-playlists/main/';
+      'https://raw.githubusercontent.com/midi96/Hitster/main/';
 
   static const Duration _maxCacheAge = Duration(days: 7);
 
